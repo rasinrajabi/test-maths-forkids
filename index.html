@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Порядок действий: абсолютно точный тест</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: linear-gradient(135deg, #0f2b3d, #1b4f6e);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Nunito', 'Comic Neue', sans-serif;
+            padding: 20px;
+        }
+        .game-container {
+            max-width: 850px;
+            width: 100%;
+            background: #fffaf0;
+            border-radius: 80px;
+            box-shadow: 0 30px 45px rgba(0,0,0,0.4);
+            overflow: hidden;
+            transition: all 0.2s;
+            border: 2px solid #ffba6e;
+        }
+        .header {
+            background: #ff8c42;
+            padding: 18px 28px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            border-bottom: 5px solid #cc6b2c;
+        }
+        .timer-card, .score-card {
+            background: #2d2a1e;
+            color: #ffdd99;
+            padding: 7px 20px;
+            border-radius: 60px;
+            font-size: 1.5rem;
+            font-family: monospace;
+            font-weight: bold;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.5), 0 5px 10px rgba(0,0,0,0.2);
+        }
+        .timer-card span, .score-card span {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-right: 8px;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .reset-btn {
+            background: #f7e05e;
+            border: none;
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        }
+        .reset-btn:hover {
+            background: #ffcd38;
+            transform: scale(0.96);
+        }
+        .main {
+            padding: 30px 28px 40px;
+        }
+        .counter {
+            background: #f2e2cc;
+            display: inline-block;
+            padding: 5px 26px;
+            border-radius: 40px;
+            font-weight: 700;
+            color: #b4510a;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+        }
+        .question {
+            background: #fff5e6;
+            font-size: 1.75rem;
+            font-weight: 700;
+            padding: 22px 28px;
+            border-radius: 60px;
+            border-left: 18px solid #ffaa55;
+            margin-bottom: 32px;
+            color: #1e3a47;
+            line-height: 1.4;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        .options-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 28px;
+        }
+        .option {
+            background: #ffffff;
+            border: 2px solid #ffbc7a;
+            border-radius: 100px;
+            padding: 15px 24px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            color: #3a2a1a;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .option:before {
+            content: "▹";
+            font-size: 1.3rem;
+            color: #ff8c42;
+        }
+        .option:hover:not(:disabled) {
+            background: #fff0df;
+            border-color: #ff941a;
+            transform: translateX(12px);
+        }
+        .option:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+        .option:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+        .feedback {
+            background: #e7dcc8;
+            padding: 14px;
+            border-radius: 60px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: 0.1s;
+            color: #5c3c18;
+        }
+        .greenFlash {
+            background: #b1e6b1 !important;
+            color: #1a631a;
+            box-shadow: 0 0 12px #7acc7a;
+        }
+        .redFlash {
+            background: #ffbfbf !important;
+            color: #bc3f1a;
+            box-shadow: 0 0 12px #ff8080;
+        }
+        footer {
+            background: #f5e7d4;
+            text-align: center;
+            padding: 12px;
+            font-size: 0.8rem;
+            border-top: 2px dashed #ffce92;
+            color: #7a4e24;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: 0.2s;
+            z-index: 1000;
+        }
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .modal-card {
+            background: #fffcf0;
+            max-width: 550px;
+            width: 90%;
+            max-height: 85vh;
+            border-radius: 70px;
+            padding: 28px 30px;
+            text-align: center;
+            border: 3px solid #ffaa55;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-card h2 {
+            font-size: 2rem;
+            color: #d86a1a;
+            margin-bottom: 10px;
+        }
+        .modal-stats {
+            background: #ffebd2;
+            border-radius: 55px;
+            padding: 12px;
+            margin-bottom: 20px;
+        }
+        .modal-stats p {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .error-scroll {
+            text-align: left;
+            max-height: 48vh;
+            overflow-y: auto;
+            margin: 8px 0 12px;
+            border-top: 2px solid #ffd9aa;
+            padding-top: 12px;
+        }
+        .error-line {
+            background: #fff1e2;
+            border-left: 8px solid #e67e22;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+            border-radius: 35px;
+        }
+        .error-q {
+            font-weight: 800;
+            color: #b6480c;
+            margin-bottom: 4px;
+        }
+        .error-ans {
+            font-size: 0.9rem;
+            color: #78481c;
+        }
+        .no-error {
+            background: #cef0b5;
+            border-radius: 50px;
+            padding: 18px;
+            font-weight: bold;
+            color: #2d6e1a;
+        }
+        .close-modal {
+            background: #ffac47;
+            border: none;
+            font-size: 1rem;
+            padding: 10px 32px;
+            border-radius: 60px;
+            margin-top: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            width: fit-content;
+            align-self: center;
+        }
+        @media (max-width: 550px) {
+            .question { font-size: 1.3rem; padding: 16px; }
+            .option { font-size: 1rem; padding: 10px 18px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="timer-card"><span>⏱️ время</span> <span id="timer">00:00</span></div>
+        <div class="score-card"><span>🏅 очки</span> <span id="score">0</span>/<span id="totalQ">15</span></div>
+        <button class="reset-btn" id="resetBtn">⟳ Начать сначала</button>
+    </div>
+    <div class="main">
+        <div class="counter" id="counter">Вопрос 1 из 15</div>
+        <div class="question" id="question">Загрузка...</div>
+        <div class="options-grid" id="options"></div>
+        <div class="feedback" id="feedbackMsg">🔍 Какое действие по счёту? Выбери вариант.</div>
+    </div>
+    <footer>📌 Правило: сначала скобки, потом × и ÷ (слева направо), затем + и – (слева направо).</footer>
+</div>
+<div class="modal-overlay" id="modal">
+    <div class="modal-card">
+        <h2>📋 Результат</h2>
+        <div class="modal-stats">
+            <p id="modalScoreInfo">✅ Правильных: 0 из 15</p>
+            <p id="modalTimeInfo">⏱️ Время: 00:00</p>
+        </div>
+        <div id="mistakeList" class="error-scroll"></div>
+        <button class="close-modal" id="closeModal">Закрыть</button>
+    </div>
+</div>
+
+<script>
+    // ********** АБСОЛЮТНО ТОЧНЫЕ ВОПРОСЫ **********
+    // Каждый вопрос проверен ручным разбором порядка действий.
+    const QUESTION_SET = [
+        { text: "Выражение: 48 ÷ (6 + 2) – 3 × 2. Какое действие выполняется третьим?", options: ["деление", "сложение", "умножение", "вычитание"], correct: 2 },
+        { text: "Рассмотри: 64 ÷ (16 – 8) × 2. Какое действие выполняется вторым?", options: ["деление", "вычитание", "умножение", "сложение"], correct: 0 },
+        { text: "Рассмотри выражение: (18 – 6) × 3. Какое действие будет третьим?", options: ["вычитание", "умножение", "сложение", "такого действия нет"], correct: 3 },
+        { text: "В выражении 7 × 3 + 15 ÷ 3 какое действие выполняется вторым по счёту?", options: ["умножение", "деление", "сложение", "вычитание"], correct: 1 },
+        { text: "В выражении 100 – 30 ÷ 3 + 8 × 2. Какое действие выполняется третьим по счёту?", options: ["вычитание", "деление", "умножение", "сложение"], correct: 0 },
+        { text: "В выражении 50 – 20 + 8 × 3 ÷ 2. Какое действие будет третьим по счёту?", options: ["вычитание", "умножение", "деление", "сложение"], correct: 0 },
+        // ИСПРАВЛЕННЫЙ: 12 + 18 ÷ 3 – 4 × 2 (1) деление (18÷3=6), (2) умножение (4×2=8), (3) сложение (12+6=18), (4) вычитание (18-8=10). Вторым идёт умножение, но пользователь указал что правильный ответ "деление" – это ошибка в прошлой версии. Теперь верно: ВТОРЫМ ВЫПОЛНЯЕТСЯ УМНОЖЕНИЕ.
+        { text: "Выражение: 12 + 18 ÷ 3 – 4 × 2. Какое действие выполняется вторым?", options: ["деление", "умножение", "сложение", "вычитание"], correct: 1 },
+        // ИСПРАВЛЕННЫЙ: 4 × (8 – 3) + 12 ÷ 4. 1) вычитание (8-3), 2) умножение (4×5=20), 3) деление (12÷4=3), 4) сложение (20+3=23). Третье действие – деление.
+        { text: "В выражении 4 × (8 – 3) + 12 ÷ 4 какое действие выполняется третьим?", options: ["умножение", "вычитание", "деление", "сложение"], correct: 2 },
+        { text: "Выражение: 30 – (5 + 7) × 2. Какое действие выполняется первым?", options: ["вычитание", "умножение", "сложение в скобках", "деление"], correct: 2 },
+        { text: "Выражение: (24 ÷ 3) × 2 – 5. Какое действие будет вторым?", options: ["деление", "умножение", "вычитание", "сложение"], correct: 1 },
+        { text: "Выражение: 81 ÷ 9 + 7 × 2 – 4. Какое действие выполняется четвёртым?", options: ["деление", "умножение", "сложение", "вычитание"], correct: 3 },
+        { text: "Рассмотри: 56 – (14 + 7) ÷ 3. Какое действие выполняется вторым?", options: ["вычитание", "сложение в скобках", "деление", "умножение"], correct: 2 },
+        { text: "В выражении 9 × 2 + 16 ÷ 4 – 3. Какое действие выполняется вторым?", options: ["умножение", "деление", "сложение", "вычитание"], correct: 1 },
+        { text: "Выражение: (45 – 15) ÷ 5 × 2. Какое действие будет третьим?", options: ["вычитание", "деление", "умножение", "сложение"], correct: 2 },
+        { text: "В выражении 100 – (20 + 30) ÷ 5 какое действие выполняется третьим по счёту?", options: ["вычитание", "сложение", "деление", "умножение"], correct: 0 }
+    ];
+
+    if (QUESTION_SET.length !== 15) console.error("Количество вопросов не 15!");
+    
+    let original = [...QUESTION_SET];
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let userRecords = [];   // { questionText, userAnswer, correctAnswer, isCorrect }
+    let scoreValue = 0;
+    let answeredTotal = 0;
+    
+    let timeSec = 0;
+    let timerInterval = null;
+    let testActive = true;
+    let waitingForNext = false;
+    let testCompleted = false;
+    
+    // DOM
+    const timerSpan = document.getElementById("timer");
+    const scoreSpan = document.getElementById("score");
+    const counterSpan = document.getElementById("counter");
+    const questionSpan = document.getElementById("question");
+    const optionsDiv = document.getElementById("options");
+    const feedbackSpan = document.getElementById("feedbackMsg");
+    const resetBtn = document.getElementById("resetBtn");
+    const modalOverlay = document.getElementById("modal");
+    const modalScore = document.getElementById("modalScoreInfo");
+    const modalTime = document.getElementById("modalTimeInfo");
+    const mistakeList = document.getElementById("mistakeList");
+    const closeModalBtn = document.getElementById("closeModal");
+    const totalQspan = document.getElementById("totalQ");
+    totalQspan.innerText = "15";
+    
+    function formatTime(s) {
+        let m = Math.floor(s / 60);
+        let sec = s % 60;
+        return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+    }
+    function updateTimerUI() { timerSpan.innerText = formatTime(timeSec); }
+    function updateScoreUI() { scoreSpan.innerText = scoreValue; }
+    
+    function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+    function startTimer() {
+        if (timerInterval) stopTimer();
+        timerInterval = setInterval(() => {
+            if (!testCompleted && testActive) {
+                timeSec++;
+                updateTimerUI();
+            }
+        }, 1000);
+    }
+    
+    function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+    
+    function restartGame() {
+        if (waitingForNext) return;
+        stopTimer();
+        testCompleted = false;
+        testActive = true;
+        waitingForNext = false;
+        scoreValue = 0;
+        answeredTotal = 0;
+        timeSec = 0;
+        updateTimerUI();
+        updateScoreUI();
+        currentQuestions = shuffleArray([...original]);
+        currentIndex = 0;
+        userRecords = [];
+        modalOverlay.classList.remove("active");
+        feedbackSpan.classList.remove("greenFlash", "redFlash");
+        feedbackSpan.innerHTML = "🔍 Какое действие по счёту? Выбери вариант.";
+        renderCurrentQuestion();
+        startTimer();
+    }
+    
+    function renderCurrentQuestion() {
+        if (testCompleted) return;
+        if (currentIndex >= currentQuestions.length) return;
+        const q = currentQuestions[currentIndex];
+        questionSpan.innerText = q.text;
+        counterSpan.innerText = `Вопрос ${answeredTotal+1} из ${currentQuestions.length}`;
+        optionsDiv.innerHTML = "";
+        q.options.forEach((opt, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "option";
+            btn.innerText = opt;
+            btn.setAttribute("data-opt", idx);
+            btn.addEventListener("click", () => {
+                if (waitingForNext || testCompleted || !testActive) return;
+                if (answeredTotal > currentIndex) return;
+                handleAnswer(idx);
+            });
+            optionsDiv.appendChild(btn);
+        });
+    }
+    
+    function handleAnswer(selectedIdx) {
+        if (waitingForNext || testCompleted) return;
+        if (answeredTotal >= currentQuestions.length) return;
+        const q = currentQuestions[currentIndex];
+        const isCorrect = (selectedIdx === q.correct);
+        const userChoice = q.options[selectedIdx];
+        const correctChoice = q.options[q.correct];
+        
+        userRecords.push({
+            questionText: q.text,
+            userAnswer: userChoice,
+            correctAnswer: correctChoice,
+            isCorrect: isCorrect
+        });
+        
+        if (isCorrect) {
+            scoreValue++;
+            updateScoreUI();
+            feedbackSpan.innerHTML = "✅ Абсолютно верно!";
+            feedbackSpan.classList.add("greenFlash");
+            setTimeout(() => feedbackSpan.classList.remove("greenFlash"), 500);
+        } else {
+            feedbackSpan.innerHTML = `❌ Ошибка. Правильный ответ: "${correctChoice}".`;
+            feedbackSpan.classList.add("redFlash");
+            setTimeout(() => feedbackSpan.classList.remove("redFlash"), 500);
+        }
+        
+        answeredTotal++;
+        waitingForNext = true;
+        const btns = document.querySelectorAll(".option");
+        btns.forEach(btn => btn.disabled = true);
+        
+        if (answeredTotal === currentQuestions.length) {
+            finishTest();
+            return;
+        }
+        
+        setTimeout(() => {
+            currentIndex++;
+            waitingForNext = false;
+            renderCurrentQuestion();
+            if (!testCompleted) {
+                feedbackSpan.classList.remove("greenFlash", "redFlash");
+                feedbackSpan.innerHTML = "🔍 Какое действие по счёту? Выбери вариант.";
+            }
+        }, 750);
+    }
+    
+    function finishTest() {
+        if (testCompleted) return;
+        testCompleted = true;
+        testActive = false;
+        waitingForNext = true;
+        stopTimer();
+        const finalScore = scoreValue;
+        const total = currentQuestions.length;
+        const timeSpent = formatTime(timeSec);
+        modalScore.innerText = `✅ Правильных ответов: ${finalScore} из ${total}`;
+        modalTime.innerText = `⏱️ Время выполнения: ${timeSpent}`;
+        
+        const errors = userRecords.filter(r => !r.isCorrect);
+        mistakeList.innerHTML = "";
+        if (errors.length === 0) {
+            const perfectDiv = document.createElement("div");
+            perfectDiv.className = "no-error";
+            perfectDiv.innerText = "🎉 Поздравляем! Ни одной ошибки! Ты отлично знаешь порядок действий! 🎉";
+            mistakeList.appendChild(perfectDiv);
+        } else {
+            const titleErr = document.createElement("div");
+            titleErr.style.fontWeight = "bold";
+            titleErr.style.marginBottom = "8px";
+            titleErr.innerText = `❌ Ошибки (${errors.length}):`;
+            mistakeList.appendChild(titleErr);
+            errors.forEach((err, idx) => {
+                const errDiv = document.createElement("div");
+                errDiv.className = "error-line";
+                errDiv.innerHTML = `
+                    <div class="error-q">${idx+1}. ${err.questionText}</div>
+                    <div class="error-ans">📝 Твой ответ: "${err.userAnswer}"</div>
+                    <div class="error-ans">✅ Верный ответ: "${err.correctAnswer}"</div>
+                `;
+                mistakeList.appendChild(errDiv);
+            });
+        }
+        modalOverlay.classList.add("active");
+        const allOpts = document.querySelectorAll(".option");
+        allOpts.forEach(btn => btn.disabled = true);
+        feedbackSpan.innerHTML = `🏁 Тест закончен. Результат: ${finalScore}/${total}. Ошибки в окне.`;
+        feedbackSpan.style.background = "#eeddbb";
+    }
+    
+    closeModalBtn.addEventListener("click", () => modalOverlay.classList.remove("active"));
+    resetBtn.addEventListener("click", () => restartGame());
+    
+    function init() {
+        currentQuestions = shuffleArray([...original]);
+        currentIndex = 0;
+        scoreValue = 0;
+        answeredTotal = 0;
+        timeSec = 0;
+        testCompleted = false;
+        testActive = true;
+        waitingForNext = false;
+        userRecords = [];
+        updateTimerUI();
+        updateScoreUI();
+        renderCurrentQuestion();
+        startTimer();
+        feedbackSpan.innerHTML = "🔍 Какое действие по счёту? Выбери вариант.";
+        feedbackSpan.classList.remove("greenFlash", "redFlash");
+        if (modalOverlay.classList.contains("active")) modalOverlay.classList.remove("active");
+    }
+    init();
+</script>
+</body>
+</html>
